@@ -20,6 +20,7 @@ services:
       - .:/app
       - /var/www/static/aoc:/var/www/static/aoc
       - /var/www/media/aoc:/var/www/media/aoc
+      - /var/www/media/aoc-private:/var/www/media/aoc-private
     restart: always
     networks:
       - kasenfudge_net

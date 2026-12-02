@@ -1,0 +1,65 @@
+classDiagram
+    direction TB
+
+    %% Enums
+    class TicketType {
+        <<enumeration>>
+        STUDENT_STATUS
+    }
+
+    class TicketStatus {
+        <<enumeration>>
+        OPEN
+        CLOSED
+    }
+
+    class TicketOutcome {
+        <<enumeration>>
+        APPROVED
+        DENIED
+    }
+
+    %% Main App Models
+    class Ticket {
+        +ForeignKey requester
+        +CharField ticket_type
+        +CharField status
+        +CharField outcome
+        +JSONField payload
+        +DateTimeField created_at
+        +DateTimeField updated_at
+        +DateTimeField resolved_at
+        +ForeignKey resolved_by
+        +TextField resolution_note
+        +is_open()
+    }
+
+    class TicketMessage {
+        +ForeignKey ticket
+        +ForeignKey author
+        +BooleanField is_system
+        +EncryptedTextField body
+        +DateTimeField created_at
+    }
+
+    class TicketAttachment {
+        +ForeignKey message
+        +FileField file
+        +CharField content_type
+        +DateTimeField created_at
+    }
+
+    %% External Models
+    class CustomUser {
+        <<accounts>>
+    }
+
+    %% Relationships
+    CustomUser "1" --> "0..*" Ticket : requester
+    CustomUser "1" --> "0..*" Ticket : resolved_by
+    CustomUser "1" --> "0..*" TicketMessage : author
+    Ticket "1" *-- "1..*" TicketMessage : messages
+    TicketMessage "1" *-- "0..*" TicketAttachment : attachments
+    Ticket ..> TicketType
+    Ticket ..> TicketStatus
+    Ticket ..> TicketOutcome

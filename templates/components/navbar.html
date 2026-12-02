@@ -79,6 +79,9 @@
           {# Admin Dashboard Link #}
           {% if user.is_staff %}
             <li>
+              <a href="{% url 'tickets:queue' %}" class="text-yellow-400 hover:text-yellow-300 border-b border-transparent hover:border-yellow-300 transition-all focus:outline-none">Tickets{% if open_ticket_count %} ({{ open_ticket_count }}){% endif %}</a>
+            </li>
+            <li>
               <a href="{% url 'admin:index' %}" class="text-yellow-400 hover:text-yellow-300 border-b border-transparent hover:border-yellow-300 transition-all focus:outline-none">Admin Dashboard</a>
             </li>
           {% endif %}
@@ -163,6 +166,7 @@
       {# Mobile Admin Dashboard Link #}
       {% if user.is_staff %}
         <li class="border-b border-gray-700 py-2">
+          <a href="{% url 'tickets:queue' %}" class="block px-3 py-2 rounded-md text-yellow-400 active:bg-yellow-900/30 active:text-yellow-200 transition-colors">Tickets{% if open_ticket_count %} ({{ open_ticket_count }}){% endif %}</a>
           <a href="{% url 'admin:index' %}" class="block px-3 py-2 rounded-md text-yellow-400 active:bg-yellow-900/30 active:text-yellow-200 transition-colors">Admin Dashboard</a>
         </li>
       {% endif %}

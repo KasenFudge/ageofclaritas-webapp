@@ -55,6 +55,11 @@ class CustomUser(AbstractUser):
         return self.parent_account_id is None and self.age is not None and self.age >= 18
 
     @property
+    def is_senior(self):
+        """Old enough (18+) for Senior events and the things only adults can request, such as student status."""
+        return self.age is not None and self.age >= 18
+
+    @property
     def needs_guardian_link(self):
         """A self-registered minor with no confirmed guardian. Nothing is blocked on this
         directly (minors can never sign their own waiver, which is the real gate); it only
