@@ -4,6 +4,7 @@ from itertools import count
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
+from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -68,7 +69,14 @@ def make_registration(event, user, final_price_cents=5000, **extra):
 
 
 def quote(
-    event, user, registration_time=None, arrival_time=None, student=False, rental=False, promo_code="", saturday_only=False
+    event,
+    user,
+    registration_time=None,
+    arrival_time=None,
+    student=False,
+    rental=False,
+    promo_code="",
+    saturday_only=False,
 ):
     return quote_price(
         event=event,
@@ -230,15 +238,34 @@ class PromoCodePricingTests(TestCase):
         self.veteran = make_user("veteran", is_veteran=True)
         self.newcomer = make_user("newcomer")
 
-    def test_voucher_is_the_only_discount_and_rental_still_charged(self):
-        voucher = Voucher.objects.create()
+    def test_default_voucher_stacks_and_frees_ticket_but_not_rental(self):
+        voucher = Voucher.objects.create()  # defaults to 100% off
         q = quote(self.event, self.veteran, promo_code=voucher.code, rental=True)
 
-        self.assertEqual(len(q.discounts), 1)
-        self.assertEqual(q.discounts[0]["type"], "voucher")
-        self.assertEqual(q.discounts[0]["amount_cents"], 6000)
-        self.assertEqual(q.final_cents, 2000)
+        # $60 - $10 early bird = $50 left, which the 100% voucher covers
+        self.assertEqual(discount_types(q), ["early_bird", "voucher"])
+        self.assertEqual(q.discounts[1]["amount_cents"], 5000)
+        self.assertEqual(q.discounts[1]["reason"], "Voucher: Free Event Entry")
+        self.assertEqual(q.final_cents, 2000)  # rental still charged
         self.assertEqual(q.voucher_id, voucher.id)
+
+    def test_percent_voucher_applies_after_flat_discounts(self):
+        voucher = Voucher.objects.create(percent_off=25)
+        q = quote(self.event, self.veteran, promo_code=voucher.code)
+
+        # $60 - $10 early bird = $50, then 25% off = $37.50
+        self.assertEqual(q.discounts[1]["amount_cents"], 1250)
+        self.assertEqual(q.discounts[1]["reason"], "Voucher: 25% Off")
+        self.assertEqual(q.final_cents, 3750)
+
+    def test_flat_voucher(self):
+        voucher = Voucher.objects.create(
+            discount_type=Voucher.DiscountType.FLAT, percent_off=None, amount_off_cents=1500
+        )
+        q = quote(self.event, self.veteran, promo_code=voucher.code)
+
+        self.assertEqual(q.discounts[1]["reason"], "Voucher: $15.00 Off")
+        self.assertEqual(q.final_cents, 3500)
 
     def test_used_voucher_is_rejected(self):
         voucher = Voucher.objects.create(used_at=timezone.now())
@@ -306,6 +333,33 @@ class VoucherModelTests(TestCase):
         self.assertEqual(len(first.code), 10)
         self.assertEqual(first.code, first.code.upper())
         self.assertNotEqual(first.code, second.code)
+
+    def test_defaults_to_free_event(self):
+        voucher = Voucher.objects.create()
+        self.assertEqual((voucher.discount_type, voucher.percent_off), (Voucher.DiscountType.PERCENT, 100))
+        self.assertEqual(voucher.discount_reason, "Voucher: Free Event Entry")
+
+    def test_switching_type_clears_the_other_amount(self):
+        # The admin form starts at 100%; picking Flat shouldn't make staff clear that box by hand
+        voucher = Voucher(discount_type=Voucher.DiscountType.FLAT, amount_off_cents=1000)
+        voucher.full_clean()
+        self.assertIsNone(voucher.percent_off)
+
+        promotion = Promotion(code="SWAP", name="Swap", percent_off=10, amount_off_cents=500)
+        promotion.full_clean()
+        self.assertIsNone(promotion.amount_off_cents)
+
+    def test_matching_amount_is_required(self):
+        cases = [
+            (Voucher(discount_type=Voucher.DiscountType.FLAT), "amount_off_cents"),
+            (Voucher(percent_off=None), "percent_off"),
+            (Promotion(code="X", name="x", discount_type=Promotion.DiscountType.FLAT), "amount_off_cents"),
+        ]
+        for code, field in cases:
+            with self.subTest(model=type(code).__name__, field=field):
+                with self.assertRaises(ValidationError) as caught:
+                    code.full_clean()
+                self.assertIn(field, caught.exception.message_dict)
 
 
 # ==========================================

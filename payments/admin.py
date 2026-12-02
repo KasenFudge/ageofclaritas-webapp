@@ -162,16 +162,49 @@ class VoucherUsedFilter(admin.SimpleListFilter):
         return queryset
 
 
+# Shared by both code admins: how much off, and when it's applied
+DISCOUNT_FIELDSET = (
+    "Discount",
+    {
+        "fields": ["discount_type", "percent_off", "amount_off_cents"],
+        "description": "Only the field matching the discount type is used; the other is cleared on save. "
+        "Taken off the ticket price after any other discounts (add-ons like weapon rental are never discounted).",
+    },
+)
+
+
 @admin.register(Voucher)
 class VoucherAdmin(admin.ModelAdmin):
     # Leave the code blank when adding a voucher and one is generated on save to hand out.
-    list_display = ("code", "note", "is_used_display", "used_at", "used_by_registration", "created_at")
-    list_filter = (VoucherUsedFilter, "created_at")
+    list_display = (
+        "code",
+        "note",
+        "discount_display",
+        "is_used_display",
+        "used_at",
+        "used_by_registration",
+        "created_at",
+    )
+    list_filter = (VoucherUsedFilter, "discount_type", "created_at")
     search_fields = ("code", "note")
     ordering = ("-created_at",)
     list_select_related = ("used_by_registration__user", "used_by_registration__event")
-    fields = ("code", "note", "used_at", "used_by_registration", "created_at")
+    fieldsets = (
+        (
+            "Voucher",
+            {
+                "fields": ["code", "note"],
+                "description": "One-time use. Defaults to 100% off (a free event).",
+            },
+        ),
+        DISCOUNT_FIELDSET,
+        ("Redemption", {"fields": ["used_at", "used_by_registration", "created_at"]}),
+    )
     readonly_fields = ("used_by_registration", "created_at")
+
+    @admin.display(description="Discount")
+    def discount_display(self, obj):
+        return obj.discount_display
 
     @admin.display(boolean=True, description="Used")
     def is_used_display(self, obj):
@@ -195,22 +228,13 @@ class PromotionAdmin(admin.ModelAdmin):
     ordering = ("-starts_at",)
     fieldsets = (
         ("Promotion", {"fields": ["code", "name", "is_active"]}),
-        (
-            "Discount",
-            {
-                "fields": ["discount_type", "percent_off", "amount_off_cents"],
-                "description": "Fill in only the field matching the discount type. Taken off the ticket price "
-                "after any other discounts (add-ons like weapon rental are never discounted).",
-            },
-        ),
+        DISCOUNT_FIELDSET,
         ("Schedule", {"fields": ["starts_at", "expires_at"]}),
     )
 
     @admin.display(description="Discount")
     def discount_display(self, obj):
-        if obj.discount_type == Promotion.DiscountType.PERCENT:
-            return f"{obj.percent_off}%"
-        return f"${(obj.amount_off_cents or 0) / 100:.2f}"
+        return obj.discount_display
 
     @admin.display(boolean=True, description="Currently Valid")
     def is_currently_valid_display(self, obj):

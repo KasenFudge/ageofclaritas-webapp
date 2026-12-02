@@ -177,20 +177,16 @@ def quote_price(
             if student_discount:
                 discounts.append({"type": "student_discount", "amount_cents": 500, "reason": "Active Student Discount"})
 
-        # Promo codes are applied last, after every other discount has been worked out.
-        # A voucher replaces all other discounts and covers the full ticket price.
-        if voucher:
-            discounts = [
-                {"type": "voucher", "amount_cents": base, "reason": "Voucher: Free Event Entry", "code": promo_code}
-            ]
-        # A promotion stacks, and is taken from what's left of the ticket so percentages apply after flat discounts.
-        elif promotion:
+        # Promo codes (voucher or promotion) are applied last and stack with the other discounts. They're
+        # taken from what's left of the ticket, so percentages apply after flat discounts.
+        code_discount = voucher or promotion
+        if code_discount:
             remaining = max(0, base - sum(d["amount_cents"] for d in discounts))
             discounts.append(
                 {
-                    "type": "promotion",
-                    "amount_cents": promotion.discount_for(remaining),
-                    "reason": f"{promotion.name} ({promo_code})",
+                    "type": "voucher" if voucher else "promotion",
+                    "amount_cents": code_discount.discount_for(remaining),
+                    "reason": voucher.discount_reason if voucher else f"{promotion.name} ({promo_code})",
                     "code": promo_code,
                 }
             )

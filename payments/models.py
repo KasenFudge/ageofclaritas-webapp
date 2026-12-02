@@ -76,8 +76,72 @@ class Transaction(models.Model):
         return f"Transaction #{self.id} - {user_display} ({self.get_payment_status_display()})"
 
 
-class Voucher(models.Model):
-    """A one-time-use code that covers the full ticket price of a single event registration."""
+class DiscountCode(models.Model):
+    """
+    The "how much off" settings shared by vouchers and promotions. Either way the discount is taken off
+    the ticket price left after every other discount (add-ons like weapon rental are never discounted).
+    """
+
+    class DiscountType(models.TextChoices):
+        PERCENT = "percent", "Percent Off"
+        FLAT = "flat", "Flat Amount Off"
+
+    discount_type = models.CharField(max_length=10, choices=DiscountType.choices, default=DiscountType.PERCENT)
+    percent_off = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="Percent off the ticket (1-100). Only used for Percent Off.",
+    )
+    amount_off_cents = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Amount off the ticket in cents. Only used for Flat Amount Off."
+    )
+
+    class Meta:
+        abstract = True
+
+    @property
+    def discount_display(self) -> str:
+        if self.discount_type == self.DiscountType.PERCENT:
+            return f"{self.percent_off}% Off"
+        return f"${(self.amount_off_cents or 0) / 100:.2f} Off"
+
+    def discount_for(self, subtotal_cents):
+        """Discount against the ticket price remaining after all other discounts."""
+        if self.discount_type == self.DiscountType.PERCENT:
+            return subtotal_cents * (self.percent_off or 0) // 100
+        return min(self.amount_off_cents or 0, subtotal_cents)
+
+    def clean_discount(self):
+        """
+        Requires the amount matching the discount type and clears the other one, so switching types
+        never trips over a leftover value. Returns field errors for the caller's clean() to raise.
+        """
+        if self.discount_type == self.DiscountType.PERCENT:
+            self.amount_off_cents = None
+            if self.percent_off is None:
+                return {"percent_off": "Required for Percent Off."}
+        else:
+            self.percent_off = None
+            if self.amount_off_cents is None:
+                return {"amount_off_cents": "Required for Flat Amount Off."}
+        return {}
+
+
+class Voucher(DiscountCode):
+    """
+    A one-time-use code for a single event registration. Defaults to 100% off (a free event),
+    but can be set to any percent or flat amount like a promotion.
+    """
+
+    # Redeclared from DiscountCode so new vouchers start as free-event vouchers
+    percent_off = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        default=100,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="Percent off the ticket (1-100). Only used for Percent Off. 100 makes the event free.",
+    )
 
     code = models.CharField(
         max_length=32,
@@ -104,11 +168,23 @@ class Voucher(models.Model):
     def is_used(self) -> bool:
         return self.used_at is not None
 
+    @property
+    def discount_reason(self) -> str:
+        """How the voucher is described on the player's bill."""
+        if self.discount_type == self.DiscountType.PERCENT and self.percent_off == 100:
+            return "Voucher: Free Event Entry"
+        return f"Voucher: {self.discount_display}"
+
     def clean(self):
+        errors = self.clean_discount()
+
         # Normalize before the admin's uniqueness check so "abc" can't slip past an existing "ABC"
         self.code = normalize_code(self.code)
         if self.code and Promotion.objects.filter(code=self.code).exists():
-            raise ValidationError({"code": "A promotion already uses this code."})
+            errors["code"] = "A promotion already uses this code."
+
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
         self.code = normalize_code(self.code)
@@ -123,28 +199,14 @@ class Voucher(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"Voucher {self.code} ({'Used' if self.is_used else 'Unused'})"
+        return f"Voucher {self.code} - {self.discount_display} ({'Used' if self.is_used else 'Unused'})"
 
 
-class Promotion(models.Model):
+class Promotion(DiscountCode):
     """A reusable code that takes a percentage or flat amount off the ticket price until it expires."""
-
-    class DiscountType(models.TextChoices):
-        PERCENT = "percent", "Percent Off"
-        FLAT = "flat", "Flat Amount Off"
 
     code = models.CharField(max_length=32, unique=True, help_text="The code players enter. Not case-sensitive.")
     name = models.CharField(max_length=100, help_text="Shown to players as the discount reason.")
-    discount_type = models.CharField(max_length=10, choices=DiscountType.choices, default=DiscountType.PERCENT)
-    percent_off = models.PositiveSmallIntegerField(
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(1), MaxValueValidator(100)],
-        help_text="Percent off the ticket (1-100). Only for Percent Off promotions.",
-    )
-    amount_off_cents = models.PositiveIntegerField(
-        null=True, blank=True, help_text="Amount off the ticket in cents. Only for Flat Amount Off promotions."
-    )
     starts_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField(
         null=True, blank=True, help_text="Leave blank to run until the promotion is manually deactivated."
@@ -156,24 +218,8 @@ class Promotion(models.Model):
         now = timezone.now()
         return self.is_active and self.starts_at <= now and (self.expires_at is None or self.expires_at > now)
 
-    def discount_for(self, subtotal_cents):
-        """Discount against the ticket price remaining after all other discounts."""
-        if self.discount_type == self.DiscountType.PERCENT:
-            return subtotal_cents * (self.percent_off or 0) // 100
-        return min(self.amount_off_cents or 0, subtotal_cents)
-
     def clean(self):
-        errors = {}
-        if self.discount_type == self.DiscountType.PERCENT:
-            if self.percent_off is None:
-                errors["percent_off"] = "Required for Percent Off promotions."
-            if self.amount_off_cents is not None:
-                errors["amount_off_cents"] = "Leave blank for Percent Off promotions."
-        else:
-            if self.amount_off_cents is None:
-                errors["amount_off_cents"] = "Required for Flat Amount Off promotions."
-            if self.percent_off is not None:
-                errors["percent_off"] = "Leave blank for Flat Amount Off promotions."
+        errors = self.clean_discount()
 
         if self.expires_at and self.starts_at and self.expires_at <= self.starts_at:
             errors["expires_at"] = "Must be after the start time."
