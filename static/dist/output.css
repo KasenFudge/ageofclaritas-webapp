@@ -1375,6 +1375,9 @@
   .max-w-7xl {
     max-width: var(--container-7xl);
   }
+  .max-w-\[85\%\] {
+    max-width: 85%;
+  }
   .max-w-\[90vw\] {
     max-width: 90vw;
   }
@@ -1487,6 +1490,9 @@
   }
   .justify-center {
     justify-content: center;
+  }
+  .justify-end {
+    justify-content: flex-end;
   }
   .gap-1 {
     gap: var(--spacing);
@@ -2201,9 +2207,6 @@
   .text-left {
     text-align: left;
   }
-  .text-right {
-    text-align: right;
-  }
   .align-\[-2px\] {
     vertical-align: -2px;
   }
@@ -2319,6 +2322,12 @@
     --tw-tracking: var(--tracking-wider);
     letter-spacing: var(--tracking-wider);
   }
+  .break-words {
+    overflow-wrap: break-word;
+  }
+  .whitespace-pre-line {
+    white-space: pre-line;
+  }
   .text-amber-300 {
     color: var(--color-amber-300);
   }
@@ -2360,6 +2369,9 @@
   }
   .text-indigo-700 {
     color: var(--color-indigo-700);
+  }
+  .text-navy-200 {
+    color: var(--color-navy-200);
   }
   .text-navy-600 {
     color: var(--color-navy-600);
@@ -2514,11 +2526,20 @@
       --tw-shadow-color: color-mix(in oklab, color-mix(in oklab, var(--color-slate-950) 20%, transparent) var(--tw-shadow-alpha), transparent);
     }
   }
+  .ring-black\/10 {
+    --tw-ring-color: color-mix(in srgb, #000 10%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--color-black) 10%, transparent);
+    }
+  }
   .ring-navy-50 {
     --tw-ring-color: var(--color-navy-50);
   }
   .ring-slate-100 {
     --tw-ring-color: var(--color-slate-100);
+  }
+  .ring-slate-200 {
+    --tw-ring-color: var(--color-slate-200);
   }
   .ring-slate-200\/60 {
     --tw-ring-color: color-mix(in srgb, oklch(92.9% 0.013 255.508) 60%, transparent);
@@ -2831,6 +2852,13 @@
       }
     }
   }
+  .hover\:bg-navy-50 {
+    &:hover {
+      @media (hover: hover) {
+        background-color: var(--color-navy-50);
+      }
+    }
+  }
   .hover\:bg-navy-50\/40 {
     &:hover {
       @media (hover: hover) {
@@ -3064,6 +3092,13 @@
       }
     }
   }
+  .hover\:decoration-navy-600 {
+    &:hover {
+      @media (hover: hover) {
+        text-decoration-color: var(--color-navy-600);
+      }
+    }
+  }
   .hover\:opacity-90 {
     &:hover {
       @media (hover: hover) {
@@ -3092,6 +3127,13 @@
       @media (hover: hover) {
         --tw-shadow: 0 20px 25px -5px var(--tw-shadow-color, rgb(0 0 0 / 0.1)), 0 8px 10px -6px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
         box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+      }
+    }
+  }
+  .hover\:ring-navy-300 {
+    &:hover {
+      @media (hover: hover) {
+        --tw-ring-color: var(--color-navy-300);
       }
     }
   }

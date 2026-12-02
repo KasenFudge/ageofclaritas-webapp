@@ -1,0 +1,5 @@
+Hi {{ recipient.first_name|default:recipient.username }},
+
+{{ line }}
+
+{{ url }}

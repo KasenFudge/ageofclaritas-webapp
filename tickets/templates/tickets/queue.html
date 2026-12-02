@@ -1,0 +1,51 @@
+{% extends 'layouts/full_layout.html' %}
+
+{% block title_tag %}
+  Age of Claritas - Ticket Queue
+{% endblock title_tag %}
+
+{% block content %}
+  <div class="max-w-4xl mx-auto pb-16">
+    <h1 class="text-3xl font-serif font-bold text-slate-900 border-b border-slate-200 pb-4 mb-8">Ticket Queue</h1>
+
+    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Open</h2>
+    {% if open_tickets %}
+      <div class="space-y-3 mb-10">
+        {% for ticket in open_tickets %}
+          <a href="{% url 'tickets:detail' ticket.pk %}" class="block rounded-2xl bg-white ring-1 ring-slate-200 p-4 hover:ring-navy-300 hover:bg-navy-50/40 transition-colors">
+            <div class="flex items-center justify-between gap-3 mb-1">
+              <p class="font-bold text-slate-900">{{ ticket.get_ticket_type_display }}</p>
+              <span class="shrink-0 rounded-full bg-amber-100 text-amber-700 px-2.5 py-1 text-[10px] font-bold uppercase">Open</span>
+            </div>
+            <p class="text-sm text-slate-600">{{ ticket.requester.get_full_name|default:ticket.requester.username }}</p>
+            <p class="text-xs text-slate-400">Opened {{ ticket.created_at|date:"M j, Y" }} · Last activity {{ ticket.updated_at|timesince }} ago</p>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-sm text-slate-500 mb-10">Nothing waiting. All caught up!</p>
+    {% endif %}
+
+    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Recently resolved</h2>
+    {% if resolved_tickets %}
+      <div class="space-y-3">
+        {% for ticket in resolved_tickets %}
+          <a href="{% url 'tickets:detail' ticket.pk %}" class="block rounded-2xl bg-white ring-1 ring-slate-200 p-4 hover:ring-navy-300 hover:bg-navy-50/40 transition-colors">
+            <div class="flex items-center justify-between gap-3 mb-1">
+              <p class="font-bold text-slate-900">{{ ticket.get_ticket_type_display }}</p>
+              {% if ticket.outcome == 'approved' %}
+                <span class="shrink-0 rounded-full bg-emerald-100 text-emerald-700 px-2.5 py-1 text-[10px] font-bold uppercase">Approved</span>
+              {% else %}
+                <span class="shrink-0 rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 text-[10px] font-bold uppercase">{{ ticket.get_outcome_display }}</span>
+              {% endif %}
+            </div>
+            <p class="text-sm text-slate-600">{{ ticket.requester.get_full_name|default:ticket.requester.username }}</p>
+            <p class="text-xs text-slate-400">Resolved {{ ticket.resolved_at|date:"M j, Y" }}</p>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-sm text-slate-500">No resolved tickets yet.</p>
+    {% endif %}
+  </div>
+{% endblock content %}

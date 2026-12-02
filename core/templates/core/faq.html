@@ -169,6 +169,31 @@
         </div>
 
         <div class="rounded-2xl border border-slate-200 overflow-hidden">
+          <button @click="openFaq = openFaq === 12 ? null : 12" type="button" class="w-full flex items-center justify-between gap-4 px-5 py-4 text-left font-bold text-slate-900 hover:bg-slate-50 transition-colors">
+            <span>How do I get the student discount?</span>
+            <svg :class="openFaq === 12 ? 'rotate-180' : ''"
+                 xmlns="http://www.w3.org/2000/svg"
+                 width="16"
+                 height="16"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 class="text-slate-400 shrink-0 transition-transform">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <div x-show="openFaq === 12" x-transition class="px-5 pb-4 text-sm text-slate-600 leading-relaxed">
+            Student discounts apply to Senior (18+) events. Log in, open My Account → Account Settings, and choose
+            Request Student Status. That opens a ticket where you can attach a photo of your student ID and chat
+            with our staff. Only you and our staff can see it. Once it's approved, the discount applies to your
+            registrations until your student status expires, and you can request it again after that.
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-slate-200 overflow-hidden">
           <button @click="openFaq = openFaq === 6 ? null : 6" type="button" class="w-full flex items-center justify-between gap-4 px-5 py-4 text-left font-bold text-slate-900 hover:bg-slate-50 transition-colors">
             <span>What do I wear?</span>
             <svg :class="openFaq === 6 ? 'rotate-180' : ''"

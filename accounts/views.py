@@ -19,6 +19,7 @@ from events.models import EventRegistration
 from payments.models import PaymentStatus, Transaction
 from payments.services import get_outstanding_registrations
 from surveys.models import Survey
+from tickets.models import Ticket, TicketType
 
 from .forms import AccountSettingsForm, AddChildForm, ChildLoginForm, CustomUserCreationForm, UsernameRecoveryForm
 from .models import Waiver, WaiverSignature
@@ -35,7 +36,7 @@ from .utils import (
 User = get_user_model()
 
 # Dashboard modals other pages may deep-link into with ?open=<name>
-DASHBOARD_MODALS = {"settings", "waiver", "household", "events", "billing", "surveys"}
+DASHBOARD_MODALS = {"settings", "waiver", "household", "events", "billing", "surveys", "tickets"}
 
 
 class UserRegistrationView(CreateView):
@@ -220,7 +221,17 @@ def _build_dashboard_context(user):
 
     survey_count = len(active_surveys) + len(child_survey_entries)
 
+    # 4. Tickets
+    tickets = list(user.tickets.all())
+    open_tickets = [ticket for ticket in tickets if ticket.is_open]
+    household_tickets = list(Ticket.objects.filter(requester_id__in=child_ids).select_related("requester"))
+
     return {
+        "open_tickets": open_tickets,
+        "past_tickets": [ticket for ticket in tickets if not ticket.is_open],
+        "household_tickets": household_tickets,
+        "open_ticket_total": len(open_tickets) + sum(1 for ticket in household_tickets if ticket.is_open),
+        "open_student_ticket": next((t for t in open_tickets if t.ticket_type == TicketType.STUDENT_STATUS), None),
         "personal_registrations": personal_registrations,
         "child_registrations": child_registrations,
         "has_children": len(child_ids) > 0,

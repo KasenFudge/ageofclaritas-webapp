@@ -84,6 +84,7 @@ INSTALLED_APPS = [
     "events.apps.EventsConfig",  # Event mapping & registrations
     "surveys.apps.SurveysConfig",  # Player analytical surveying
     "payments.apps.PaymentsConfig",  # Stripe financial transactional gateway
+    "tickets.apps.TicketsConfig",  # Staff approval requests & their message threads
 ]
 
 
@@ -123,6 +124,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "tickets.context_processors.staff_ticket_count",
             ],
         },
     },
@@ -185,6 +187,15 @@ STATICFILES_DIRS = [
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.environ.get("MEDIA_ROOT", BASE_DIR / "data" / "media")
+
+# Ticket attachments (e.g. student ID photos). Must sit OUTSIDE MEDIA_ROOT, which nginx serves
+# publicly; these are only ever delivered through an auth-checked view.
+PRIVATE_MEDIA_ROOT = os.environ.get("PRIVATE_MEDIA_ROOT", BASE_DIR / "data" / "private")
+
+# Fernet key(s) encrypting ticket messages and attachments at rest. Comma-separate several to
+# rotate: the first encrypts, all decrypt. Losing every key makes stored tickets unreadable.
+# Generate one with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+TICKET_ENCRYPTION_KEY = os.environ["TICKET_ENCRYPTION_KEY"]
 
 
 # Production static delivery wrapper (Intercepts fallback delivery if Nginx drops asset threads)
