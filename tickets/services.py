@@ -88,6 +88,8 @@ def resolve_ticket(ticket, staff, *, approve, note="", **data):
         raise TicketError("You can't resolve your own ticket. Ask another staff member.")
 
     config = TICKET_TYPES[ticket.ticket_type]
+    if not config.has_decision:
+        raise TicketError("This ticket can only be closed.")
     if approve:
         config.on_approve(ticket, staff, **data)
     elif config.on_deny:
@@ -103,6 +105,27 @@ def resolve_ticket(ticket, staff, *, approve, note="", **data):
 
     outcome = "approved" if approve else "denied"
     text = f"This request was {outcome}."
+    if note:
+        text += f"\n\n{note}"
+    TicketMessage.objects.create(ticket=ticket, is_system=True, body=text)
+    return ticket
+
+
+@transaction.atomic
+def close_ticket(ticket, staff, note=""):
+    """Ends a ticket that has nothing to approve or deny."""
+    ticket = Ticket.objects.select_for_update().get(pk=ticket.pk)
+    if not ticket.is_open:
+        raise TicketError("This ticket has already been closed.")
+
+    note = note.strip()
+    ticket.status = TicketStatus.CLOSED
+    ticket.resolved_by = staff
+    ticket.resolved_at = timezone.now()
+    ticket.resolution_note = note
+    ticket.save()
+
+    text = "This ticket was closed."
     if note:
         text += f"\n\n{note}"
     TicketMessage.objects.create(ticket=ticket, is_system=True, body=text)

@@ -85,6 +85,7 @@ INSTALLED_APPS = [
     "surveys.apps.SurveysConfig",  # Player analytical surveying
     "payments.apps.PaymentsConfig",  # Stripe financial transactional gateway
     "tickets.apps.TicketsConfig",  # Staff approval requests & their message threads
+    "puzzles.apps.PuzzlesConfig",  # Group mini-games played from a ticket
 ]
 
 

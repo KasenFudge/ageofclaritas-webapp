@@ -96,6 +96,7 @@ class QuestionType(models.TextChoices):
     MC_MULTI = "mc_multi", "Multiple Choice (multiple)"
     TEXT = "text", "Short/Long Text"
     RATING = "rating", "Rating (e.g., 1-5)"
+    INTEGER = "integer", "Whole Number"
 
 
 class Question(models.Model):
@@ -167,7 +168,11 @@ class Answer(models.Model):
     response = models.ForeignKey(Response, on_delete=models.CASCADE, related_name="answers")
     survey_question = models.ForeignKey(SurveyQuestion, on_delete=models.CASCADE, related_name="answers")
     question = models.ForeignKey(Question, on_delete=models.PROTECT, editable=False)
+    # Response given on text based questions
     text_response = models.TextField(null=True, blank=True)
+    # Response given on integer based questions
+    number_response = models.PositiveIntegerField(null=True, blank=True)
+    # Response given on choice based questions (Single and Multi)
     selected_choices = models.ManyToManyField(Choice, blank=True, related_name="answers")
 
     class Meta:
@@ -188,7 +193,15 @@ class Answer(models.Model):
 
         qtype = self.survey_question.question.question_type if self.survey_question_id else None
 
-        if qtype == QuestionType.TEXT:
+        if qtype != QuestionType.INTEGER and self.number_response is not None:
+            raise ValidationError("A number is only allowed for a whole number question.")
+
+        if qtype == QuestionType.INTEGER:
+            if (self.text_response or "").strip() or (self.pk and self.selected_choices.exists()):
+                raise ValidationError("Only a number is allowed for a whole number question.")
+            if self.survey_question.is_required and self.number_response is None:
+                raise ValidationError("This number is required.")
+        elif qtype == QuestionType.TEXT:
             # An unsaved instance can't have any selected_choices rows yet (the m2m
             # accessor requires a pk), so this is only meaningful once saved.
             if self.pk and self.selected_choices.exists():
@@ -213,7 +226,7 @@ def validate_selected_choices(sender, instance: Answer, action, reverse, model, 
 
     question_type = instance.survey_question.question.question_type
 
-    if question_type == QuestionType.TEXT:
+    if question_type in (QuestionType.TEXT, QuestionType.INTEGER):
         if action == "pre_add" and pk_set:
             raise ValidationError("Choices are not allowed for a text question.")
         return

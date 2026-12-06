@@ -73,8 +73,13 @@ class AnswerInline(admin.TabularInline):
 
     @admin.display(description="Answer")
     def answer_display(self, obj):
+        # Handles case for Number Answers
+        if obj.number_response is not None:
+            return obj.number_response
+        # Handles case for Text Answers
         if obj.text_response:
             return obj.text_response
+        # Handles case for Choice Answers (Single or Multi Choice)
         choices = list(obj.selected_choices.all())
         return ", ".join(choice.label for choice in choices) if choices else "—"
 
