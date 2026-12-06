@@ -1,0 +1,9 @@
+<div class="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 mb-8 text-sm text-amber-800">
+  {% if panel.is_parent %}
+    <p class="font-bold">The puzzle is hidden for now.</p>
+    <p>You'll be able to view it once your child has at least one daily move.</p>
+  {% else %}
+    <p class="font-bold">The puzzle is locked for you.</p>
+    <p>Complete the puzzle survey on your dashboard. You can join in once your answer gives you at least one daily move.</p>
+  {% endif %}
+</div>

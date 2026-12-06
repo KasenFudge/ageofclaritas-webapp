@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Prefetch, Sum
+from django.db.models import Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -222,9 +222,18 @@ def _build_dashboard_context(user):
     survey_count = len(active_surveys) + len(child_survey_entries)
 
     # 4. Tickets
-    tickets = list(user.tickets.all())
+    tickets = list(Ticket.objects.filter(Q(requester=user) | Q(participants=user)).distinct())
     open_tickets = [ticket for ticket in tickets if ticket.is_open]
-    household_tickets = list(Ticket.objects.filter(requester_id__in=child_ids).select_related("requester"))
+    # Includes General tickets a Junior is on, which the parent can view but not post to.
+    junior_ids = [child.id for child in children if not child.is_senior]
+    household_tickets = list(
+        Ticket.objects.filter(
+            Q(requester_id__in=child_ids) | Q(ticket_type=TicketType.GENERAL, participants__in=junior_ids)
+        )
+        .exclude(pk__in=[ticket.pk for ticket in tickets])
+        .select_related("requester")
+        .distinct()
+    )
 
     return {
         "open_tickets": open_tickets,

@@ -1,0 +1,60 @@
+{% load static %}
+{{ panel.state|json_script:"slide-puzzle-state" }}
+<script src="{% static 'js/slide_puzzle.js' %}"></script>
+
+<section x-data="slidePuzzle" data-state-url="{{ panel.state_url }}" data-move-url="{{ panel.move_url }}" class="rounded-3xl bg-white shadow-lg ring-1 ring-slate-200/80 p-4 sm:p-6 mb-8">
+  {% csrf_token %}
+
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+    <h2 class="text-lg font-serif font-bold text-slate-900">Slide Puzzle</h2>
+    <p x-cloak x-show="state.isPlayer && !state.locked" class="rounded-full bg-navy-100 text-navy-700 px-3 py-1 text-xs font-bold">
+      <span x-text="state.movesLeft"></span> of <span x-text="state.dailyMoves"></span> moves left today
+    </p>
+  </div>
+
+  <div x-cloak x-show="state.solved" class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">The puzzle is solved!</div>
+  <div x-cloak x-show="error" x-text="error" role="alert" class="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"></div>
+
+  <div class="mx-auto grid w-full max-w-lg grid-cols-4 gap-1 rounded-2xl bg-slate-800 p-1">
+    <template x-for="(cell, index) in state.cells" :key="index">
+      <button type="button"
+              @click="select(index)"
+              :disabled="!cell || !canMove"
+              :aria-label="label(index)"
+              :aria-pressed="selected === index"
+              :class="selected === index ? 'ring-4 ring-amber-400 z-10' : ''"
+              class="relative aspect-square overflow-hidden rounded-md bg-slate-700 enabled:cursor-pointer">
+        <template x-if="cell">
+          <img :src="cell.src" :style="`transform: rotate(${cell.turns * 90}deg)`" alt="" draggable="false" class="h-full w-full object-cover" />
+        </template>
+      </button>
+    </template>
+  </div>
+
+  <div x-cloak x-show="canMove" class="mt-4 flex flex-wrap items-center justify-center gap-3">
+    <button type="button" @click="move('slide')" :disabled="!canSlide || busy" class="rounded-xl bg-navy-700 hover:bg-navy-800 disabled:opacity-40 disabled:hover:bg-navy-700 text-white font-bold px-5 py-2.5 text-sm shadow-sm transition-colors">Slide into gap</button>
+    <button type="button" @click="move('rotate')" :disabled="selected === null || busy" class="rounded-xl bg-navy-700 hover:bg-navy-800 disabled:opacity-40 disabled:hover:bg-navy-700 text-white font-bold px-5 py-2.5 text-sm shadow-sm transition-colors">Rotate ↻</button>
+  </div>
+  <p x-cloak x-show="canMove" class="mt-2 text-center text-xs text-slate-400">Select a piece, then choose a move. Each one uses 1 move.</p>
+  <p x-cloak x-show="state.isPlayer && !state.locked && state.movesLeft === 0" class="mt-4 text-center text-sm text-slate-600">You're out of moves for today. They reset at midnight Central.</p>
+
+  <div class="mt-6 grid gap-6 border-t border-slate-200 pt-4 sm:grid-cols-[8rem_1fr]">
+    <div x-show="!state.solved">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Held out</h3>
+      <img :src="state.setAside" alt="The piece that goes in last" class="w-24 sm:w-full rounded-md ring-1 ring-slate-200" />
+    </div>
+    <div class="min-w-0">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Recent moves</h3>
+      <p x-show="!state.history.length" class="text-sm text-slate-500">No moves yet.</p>
+      <ul class="max-h-40 space-y-1 overflow-y-auto text-sm text-slate-600">
+        <template x-for="entry in state.history" :key="entry.id">
+          <li>
+            <strong class="text-slate-800" x-text="entry.who"></strong>
+            <span x-text="entry.what"></span>
+            <span class="text-xs text-slate-400" x-text="formatTime(entry.when)"></span>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </div>
+</section>

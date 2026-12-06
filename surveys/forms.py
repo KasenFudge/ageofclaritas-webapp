@@ -4,6 +4,9 @@ from events.forms import CHECKBOX_CLASSES, RADIO_CLASSES, TEXT_INPUT_CLASSES
 
 from .models import Answer, QuestionType, Response
 
+# A sanity limit on self-reported counts.
+MAX_NUMBER_ANSWER = 1000
+
 
 class SurveyResponseForm(forms.Form):
     def __init__(self, *args, survey, **kwargs):
@@ -23,6 +26,16 @@ class SurveyResponseForm(forms.Form):
                     label=question.text,
                     required=required,
                     widget=forms.Textarea(attrs={"class": TEXT_INPUT_CLASSES, "rows": 4}),
+                )
+                continue
+
+            if question.question_type == QuestionType.INTEGER:
+                self.fields[field_name] = forms.IntegerField(
+                    label=question.text,
+                    required=required,
+                    min_value=0,
+                    max_value=MAX_NUMBER_ANSWER,
+                    widget=forms.NumberInput(attrs={"class": TEXT_INPUT_CLASSES, "step": 1, "inputmode": "numeric"}),
                 )
                 continue
 
@@ -54,6 +67,9 @@ class SurveyResponseForm(forms.Form):
 
             if question.question_type == QuestionType.TEXT:
                 answer.text_response = value or ""
+                answer.save()
+            elif question.question_type == QuestionType.INTEGER:
+                answer.number_response = value
                 answer.save()
             else:
                 answer.save()

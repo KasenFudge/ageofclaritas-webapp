@@ -35,6 +35,7 @@ urlpatterns = [
     path("events/", include("events.urls")),
     path("surveys/", include("surveys.urls")),
     path("tickets/", include("tickets.urls")),
+    path("puzzles/", include("puzzles.urls")),
     path("ckeditor5/", include("django_ckeditor_5.urls")),
 ]
 

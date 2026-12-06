@@ -8,11 +8,11 @@ from django.views.decorators.http import require_POST
 from django_ratelimit.core import is_ratelimited
 from django_ratelimit.exceptions import Ratelimited
 
-from . import notifications
+from . import notifications, panels
 from .crypto import decrypt_bytes
 from .forms import TicketMessageForm, TicketResolveForm
 from .models import Ticket, TicketAttachment, TicketStatus, TicketType
-from .services import TicketError, create_ticket, post_message, resolve_ticket
+from .services import TicketError, close_ticket, create_ticket, post_message, resolve_ticket
 from .types import TICKET_TYPES
 
 
@@ -25,11 +25,17 @@ def _is_household(user, ticket):
     return user.id in (ticket.requester_id, ticket.requester.parent_account_id)
 
 
+def _can_post(user, ticket):
+    return user.is_staff or _is_household(user, ticket) or ticket.has_participant(user)
+
+
 def _get_visible_ticket(user, pk):
     """Requesters and their linked parent or guardian see a ticket, and so does every staff member,
-    so a conversation with a minor is never visible to just one adult."""
+    so a conversation with a minor is never visible to just one adult. A General ticket is also
+    visible to the participants staff added to it and, view only, to the parents of any Juniors
+    among them."""
     ticket = get_object_or_404(Ticket.objects.select_related("requester", "resolved_by"), pk=pk)
-    if not _is_household(user, ticket) and not user.is_staff:
+    if not _can_post(user, ticket) and not ticket.juniors_of(user):
         raise PermissionDenied
     return ticket
 
@@ -79,15 +85,24 @@ def ticket_detail_view(request, pk, message_form=None, resolve_form=None):
     ticket = _get_visible_ticket(request.user, pk)
     config = TICKET_TYPES[ticket.ticket_type]
     in_household = _is_household(request.user, ticket)
+    can_post = _can_post(request.user, ticket)
+    # Anyone who can see it but not post is a parent watching, and it's listed on their dashboard too.
+    is_member = in_household or ticket.has_participant(request.user) or not can_post
+    # Nobody may decide their own request; closing a ticket decides nothing, so any staff member can.
+    can_resolve = request.user.is_staff and ticket.is_open and not (config.has_decision and in_household)
     context = {
         "ticket": ticket,
         "thread": _thread(ticket, request.user),
         "message_form": message_form or TicketMessageForm(),
-        "can_resolve": request.user.is_staff and not in_household and ticket.is_open,
+        "can_resolve": can_resolve,
         "in_household": in_household,
+        "is_member": is_member,
+        "can_post": can_post,
+        "has_decision": config.has_decision,
+        "panels": panels.panels_for(request, ticket),
         "resolve_form": resolve_form or TicketResolveForm(needs_expiry=config.needs_expiry),
         "needs_expiry": config.needs_expiry,
-        "back_url": _tickets_modal_url() if in_household else reverse("tickets:queue"),
+        "back_url": _tickets_modal_url() if is_member else reverse("tickets:queue"),
     }
     return render(request, "tickets/detail.html", context)
 
@@ -96,6 +111,8 @@ def ticket_detail_view(request, pk, message_form=None, resolve_form=None):
 @require_POST
 def post_message_view(request, pk):
     ticket = _get_visible_ticket(request.user, pk)
+    if not _can_post(request.user, ticket):
+        raise PermissionDenied
     if is_ratelimited(request, group="tickets.message", key="user", rate="30/h", method="POST", increment=True):
         raise Ratelimited
 
@@ -112,10 +129,11 @@ def post_message_view(request, pk):
         messages.error(request, str(error))
         return redirect("tickets:detail", pk=ticket.pk)
 
-    if _is_household(request.user, ticket):
-        notifications.requester_replied(request, ticket)
-    else:
-        notifications.staff_replied(request, ticket)
+    if TICKET_TYPES[ticket.ticket_type].sends_email:
+        if _is_household(request.user, ticket):
+            notifications.requester_replied(request, ticket)
+        else:
+            notifications.staff_replied(request, ticket)
     return redirect("tickets:detail", pk=ticket.pk)
 
 
@@ -158,6 +176,15 @@ def resolve_view(request, pk):
     _require_staff(request.user)
     ticket = get_object_or_404(Ticket, pk=pk)
     config = TICKET_TYPES[ticket.ticket_type]
+
+    if not config.has_decision:
+        try:
+            close_ticket(ticket, request.user, request.POST.get("note", "")[:1000])
+        except TicketError as error:
+            messages.error(request, str(error))
+            return redirect("tickets:detail", pk=ticket.pk)
+        messages.success(request, "Ticket closed.")
+        return redirect("tickets:queue")
 
     form = TicketResolveForm(request.POST, needs_expiry=config.needs_expiry)
     if not form.is_valid():

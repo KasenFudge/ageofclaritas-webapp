@@ -8,6 +8,7 @@ from .storage import private_storage
 
 
 class TicketType(models.TextChoices):
+    GENERAL = "general", "General"
     STUDENT_STATUS = "student_status", "Student Status Request"
 
 
@@ -23,7 +24,10 @@ class TicketOutcome(models.TextChoices):
 
 class Ticket(models.Model):
     requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tickets")
-    ticket_type = models.CharField(max_length=32, choices=TicketType.choices)
+    ticket_type = models.CharField(max_length=32, choices=TicketType.choices, default=TicketType.GENERAL)
+    subject = models.CharField(max_length=80, blank=True, help_text="Shown as the ticket's title.")
+    # Extra accounts on a General ticket. The requester doesn't need to be listed.
+    participants = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="shared_tickets")
     status = models.CharField(max_length=16, choices=TicketStatus.choices, default=TicketStatus.OPEN)
     # How a closed ticket was decided; blank while it's open.
     outcome = models.CharField(max_length=16, choices=TicketOutcome.choices, blank=True)
@@ -42,11 +46,28 @@ class Ticket(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.get_ticket_type_display()} #{self.pk} ({self.requester})"
+        return f"{self.title} #{self.pk} ({self.requester})"
+
+    @property
+    def title(self):
+        return self.subject or self.get_ticket_type_display()
 
     @property
     def is_open(self):
         return self.status == TicketStatus.OPEN
+
+    @property
+    def is_general(self):
+        return self.ticket_type == TicketType.GENERAL
+
+    def has_participant(self, user):
+        return self.is_general and self.participants.filter(pk=user.pk).exists()
+
+    def juniors_of(self, parent):
+        """The under-18 participants whose confirmed parent or guardian account is this one."""
+        if not self.is_general:
+            return []
+        return [child for child in self.participants.filter(parent_account=parent) if not child.is_senior]
 
 
 class TicketMessage(models.Model):

@@ -14,7 +14,7 @@
         {% for ticket in open_tickets %}
           <a href="{% url 'tickets:detail' ticket.pk %}" class="block rounded-2xl bg-white ring-1 ring-slate-200 p-4 hover:ring-navy-300 hover:bg-navy-50/40 transition-colors">
             <div class="flex items-center justify-between gap-3 mb-1">
-              <p class="font-bold text-slate-900">{{ ticket.get_ticket_type_display }}</p>
+              <p class="font-bold text-slate-900">{{ ticket.title }}</p>
               <span class="shrink-0 rounded-full bg-amber-100 text-amber-700 px-2.5 py-1 text-[10px] font-bold uppercase">Open</span>
             </div>
             <p class="text-sm text-slate-600">{{ ticket.requester.get_full_name|default:ticket.requester.username }}</p>
@@ -32,11 +32,11 @@
         {% for ticket in resolved_tickets %}
           <a href="{% url 'tickets:detail' ticket.pk %}" class="block rounded-2xl bg-white ring-1 ring-slate-200 p-4 hover:ring-navy-300 hover:bg-navy-50/40 transition-colors">
             <div class="flex items-center justify-between gap-3 mb-1">
-              <p class="font-bold text-slate-900">{{ ticket.get_ticket_type_display }}</p>
+              <p class="font-bold text-slate-900">{{ ticket.title }}</p>
               {% if ticket.outcome == 'approved' %}
                 <span class="shrink-0 rounded-full bg-emerald-100 text-emerald-700 px-2.5 py-1 text-[10px] font-bold uppercase">Approved</span>
               {% else %}
-                <span class="shrink-0 rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 text-[10px] font-bold uppercase">{{ ticket.get_outcome_display }}</span>
+                <span class="shrink-0 rounded-full bg-slate-100 text-slate-600 px-2.5 py-1 text-[10px] font-bold uppercase">{{ ticket.get_outcome_display|default:"Closed" }}</span>
               {% endif %}
             </div>
             <p class="text-sm text-slate-600">{{ ticket.requester.get_full_name|default:ticket.requester.username }}</p>
