@@ -206,6 +206,22 @@ class TicketViewTests(PrivateMediaTestCase):
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(url).status_code, 200)
 
+    def test_thread_poll_returns_204_until_something_new_arrives(self):
+        url = reverse("tickets:thread", args=[self.ticket.pk])
+        self.client.force_login(self.user)
+        latest = self.ticket.messages.order_by("-id").first().pk
+        self.assertEqual(self.client.get(url, {"after": latest}).status_code, 204)
+
+        post_message(self.ticket, self.staff, "Hello there")
+        response = self.client.get(url, {"after": latest})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Hello there")
+        self.assertEqual(response["X-Last-Message-Id"], str(self.ticket.messages.order_by("-id").first().pk))
+
+    def test_thread_poll_is_access_controlled(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(reverse("tickets:thread", args=[self.ticket.pk])).status_code, 403)
+
     def test_attachment_download_is_access_controlled_and_decrypted(self):
         message = post_message(self.ticket, self.user, image=png_upload())
         url = reverse("tickets:attachment", args=[message.attachments.get().pk])

@@ -80,6 +80,23 @@ def create_student_status_view(request):
     return redirect("tickets:detail", pk=ticket.pk)
 
 
+def _last_message_id(ticket):
+    return ticket.messages.order_by("-id").values_list("id", flat=True).first() or 0
+
+
+@login_required
+def thread_view(request, pk):
+    """The thread's HTML for the page's polling, or 204 when nothing is newer than `after`."""
+    ticket = _get_visible_ticket(request.user, pk)
+    last_id = _last_message_id(ticket)
+    if request.GET.get("after") == str(last_id):
+        return HttpResponse(status=204)
+    response = render(request, "tickets/_thread.html", {"thread": _thread(ticket, request.user)})
+    response["X-Last-Message-Id"] = str(last_id)
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 @login_required
 def ticket_detail_view(request, pk, message_form=None, resolve_form=None):
     ticket = _get_visible_ticket(request.user, pk)
@@ -93,6 +110,7 @@ def ticket_detail_view(request, pk, message_form=None, resolve_form=None):
     context = {
         "ticket": ticket,
         "thread": _thread(ticket, request.user),
+        "last_message_id": _last_message_id(ticket),
         "message_form": message_form or TicketMessageForm(),
         "can_resolve": can_resolve,
         "in_household": in_household,

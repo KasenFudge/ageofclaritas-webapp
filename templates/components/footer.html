@@ -55,6 +55,25 @@
       </a>
     </div>
 
+    {# Section: Email address as text, for visitors with no default mail app for the mailto link #}
+    <div x-data="{ copied: false }" class="flex justify-center items-center gap-x-2 pt-2 text-sm">
+      <span class="select-all">info@ageofclaritas.com</span>
+      <button type="button"
+              @click="navigator.clipboard.writeText('info@ageofclaritas.com').then(() => {
+                          copied = true;
+                          setTimeout(() => copied = false, 2000);
+                      }).catch(() => {})"
+              class="inline-flex items-center gap-x-1 rounded-md p-1 text-gray-400 hover:text-white active:text-white active:scale-95 transition-all duration-150"
+              aria-label="Copy email address">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true">
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </svg>
+        <span x-cloak x-show="copied" class="ml-1 text-xs text-emerald-400">Copied!</span>
+      </button>
+      <span class="sr-only" role="status" aria-live="polite" x-text="copied ? 'Email address copied' : ''"></span>
+    </div>
+
   </div>
 
   {# Copyright Bar #}
