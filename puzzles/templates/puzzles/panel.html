@@ -43,7 +43,7 @@
       <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Held out</h3>
       <img :src="state.setAside" alt="The piece that goes in last" class="w-24 sm:w-full rounded-md ring-1 ring-slate-200" />
     </div>
-    <div class="min-w-0">
+    <div class="min-w-0" :class="state.solved && 'sm:col-span-full'">
       <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Recent moves</h3>
       <p x-show="!state.history.length" class="text-sm text-slate-500">No moves yet.</p>
       <ul class="max-h-40 space-y-1 overflow-y-auto text-sm text-slate-600">

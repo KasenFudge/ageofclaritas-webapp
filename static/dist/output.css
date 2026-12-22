@@ -3392,6 +3392,11 @@
       grid-column: span 2 / span 2;
     }
   }
+  .sm\:col-span-full {
+    @media (width >= 40rem) {
+      grid-column: 1 / -1;
+    }
+  }
   .sm\:-mb-8 {
     @media (width >= 40rem) {
       margin-bottom: calc(var(--spacing) * -8);
